@@ -563,6 +563,20 @@ Items that I've added that are not stage-bound.
 
 58. To byrle explain, add --java, --python, --go, --cargo options (ecosystem-specific dependency lookups, similar to --npm)
 
+59. [ ] Separate, well-scoped read-only, read-write and admin database users. Raised
+    2026-11-26. Each action uses the user its access needs, chosen through a database
+    connection broker interface. Today every action connects as the one role in
+    `BYRLE_DATABASE_URL`.
+
+60. [ ] Run each external tool a detector calls, such as GuardDog, as a microservice
+    container. Raised 2026-11-26. The caller sends a shared key that authenticates it to
+    the service, with the data the call needs. Today `container/guarddog-byrle.sh` starts
+    a container per scan with `podman run`
+    ([guarddog-container](docs/engineering_decisions/0146-guarddog-container.md)). When
+    byrle itself runs in a container, as the release image does, that needs a container
+    runtime inside byrle's container (Docker-in-Docker). A service container beside byrle's
+    is reached over the network instead.
+
 ## Architecture Refactor
 
 Not stage-bound. From a review of the source on 2026-09-17, at `4753bb2`. Every item here
