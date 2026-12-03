@@ -163,10 +163,68 @@ pub fn document_from_content_type(content_type: Option<&str>) -> Option<Document
     }
 }
 
+/// The name and version in coordinates as Maven and Gradle print them in an error:
+/// `groupId:artifactId:version`, with Maven's packaging, and a classifier after it, between
+/// the artifactId and the version, as in `org.slf4j:slf4j-api:jar:2.0.13`. The version must
+/// be one version, not a range, a Gradle `+` or `latest.` selector, or a property.
+pub fn printed(spec: &str) -> Result<(&str, &str), String> {
+    let parts: Vec<&str> = spec.split(':').collect();
+    if !(3..=5).contains(&parts.len()) {
+        return Err("it is not groupId:artifactId[:packaging[:classifier]]:version".to_owned());
+    }
+    let version = parts[parts.len() - 1];
+    let one = !version.ends_with('+')
+        && !version.starts_with("latest.")
+        && !version.contains(|c: char| c.is_whitespace() || "[](),${}".contains(c));
+    if !one {
+        return Err(format!("`{version}` is not one version"));
+    }
+    Ok((&spec[..parts[0].len() + 1 + parts[1].len()], version))
+}
+
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use super::*;
+
+    /// `explain --java` takes coordinates as Maven and Gradle print them, the packaging and
+    /// classifier dropped.
+    #[test]
+    fn coordinates_with_one_version_are_their_purl() {
+        let purl = |spec| super::super::REGISTRY.printed_purl(spec);
+        for spec in [
+            "org.slf4j:slf4j-api:2.0.13",
+            "org.slf4j:slf4j-api:jar:2.0.13",
+            "org.slf4j:slf4j-api:jar:sources:2.0.13.",
+        ] {
+            assert_eq!(
+                purl(spec).as_deref(),
+                Ok("pkg:maven/org.slf4j/slf4j-api@2.0.13"),
+                "{spec}"
+            );
+        }
+        for (spec, why) in [
+            ("org.slf4j:slf4j-api", "it is not groupId:artifactId"),
+            ("a:b:c:d:e:1.0", "it is not groupId:artifactId"),
+            (
+                "org.slf4j:slf4j-api:[2.0,3.0)",
+                "`[2.0,3.0)` is not one version",
+            ),
+            ("org.slf4j:slf4j-api:2.+", "`2.+` is not one version"),
+            (
+                "org.slf4j:slf4j-api:latest.release",
+                "`latest.release` is not one version",
+            ),
+            ("org.slf4j:slf4j-api:${v}", "`${v}` is not one version"),
+            ("org.slf4j:slf4j-api:", "it is not groupId:artifactId"),
+            ("org.slf4j:slf4j-api::", "it is not groupId:artifactId"),
+            ("org slf4j:slf4j-api:2.0.13", "malformed"),
+        ] {
+            let refused = purl(spec).expect_err(spec);
+            let start = format!("`{spec}` is not a Maven groupId:artifactId:version: {why}");
+            assert!(refused.starts_with(&start), "{spec}: {refused}");
+        }
+    }
 
     fn lang3() -> PackageKey {
         PackageKey::from_registry_name(Ecosystem::Maven, "org.apache.commons:commons-lang3")

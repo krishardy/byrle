@@ -577,7 +577,7 @@ mod run_tests {
         crate::cli::Explain {
             purl: purl.map(str::to_owned),
             policy: purl.is_none(),
-            npm: None,
+            ..Default::default()
         }
     }
 

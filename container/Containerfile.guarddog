@@ -1,9 +1,12 @@
-# GuardDog 3.2.0, the detector `BYRLE_DETECTORS` runs through container/guarddog-byrle.sh.
-# Built by `make guarddog-image`. Its build context is container/.
+# GuardDog 3.2.0 as a detector service, container/guarddog-service.py, which byrle asks over
+# HTTP with BYRLE_DETECTORS='guarddog=http://<host>:8000' and BYRLE_DETECTOR_KEY.
+# Built by `make guarddog-image`, started on the host by `make start-guarddog`. Its build
+# context is container/.
 #
 # GuardDog downloads and reads the package it is asked about, by name, from the public
 # registry. It runs here so that code reads no file of the host's and no variable of
-# byrle's: see docs/engineering_decisions/0146-guarddog-container.md.
+# byrle's, and byrle in a container needs no container runtime of its own: see
+# docs/engineering_decisions/0146-guarddog-container.md and 0150-detector-services.md.
 
 FROM docker.io/library/python:3.13-slim-trixie
 
@@ -32,6 +35,8 @@ ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
     HOME=/tmp \
     PYTHONDONTWRITEBYTECODE=1
 
+COPY guarddog-service.py /usr/local/lib/byrle/guarddog-service.py
+
 # Not root. The root filesystem is mounted read-only at run time, and /tmp is a tmpfs.
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin guarddog \
     && mkdir -p /var/cache/guarddog \
@@ -40,4 +45,7 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin guarddog \
     && chown -R guarddog /var/cache/guarddog
 USER guarddog
 WORKDIR /tmp
-ENTRYPOINT ["guarddog"]
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=5s --retries=3 CMD ["python3", "-c", \
+    "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+ENTRYPOINT ["python3", "/usr/local/lib/byrle/guarddog-service.py"]

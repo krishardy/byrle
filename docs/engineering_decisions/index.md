@@ -157,6 +157,8 @@ Implemented means it is in the code, and the file names where.
 | 0143 | [`byrle explain` and `artifact show` take a purl with `--purl`, or npm's `name@version` with `--npm`](0143-explain-by-npm-name.md) | Implemented 2026-11-25 |  |
 | 0144 | [`latest` naming a removed npm version moves to the highest release below it](0144-latest-moves-off-a-removed-version.md) | Implemented 2026-11-25 |  |
 | 0145 | [`byrle artifact show` prints a list unless asked for `-o json`](0145-artifact-show-output.md) | Implemented 2026-11-25 |  |
-| 0146 | [GuardDog runs in its own container](0146-guarddog-container.md) | Implemented 2026-11-25 |  |
+| 0146 | [GuardDog runs in its own container](0146-guarddog-container.md) | Superseded 2026-11-26 by detector-services | [0150](0150-detector-services.md) |
 | 0147 | [A decision records each detector with no result, and why](0147-detector-states.md) | Implemented 2026-11-26 |  |
 | 0148 | [`byrle artifact reanalyse` deletes an artifact's stored results](0148-artifact-reanalyse.md) | Implemented 2026-11-26 |  |
+| 0149 | [`explain` and `artifact` take a version as each ecosystem's clients print it](0149-printed-versions.md) | Implemented 2026-11-26 |  |
+| 0150 | [A detector can be a service, asked over HTTP with a shared key](0150-detector-services.md) | Implemented 2026-11-26 |  |

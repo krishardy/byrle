@@ -1,9 +1,13 @@
 Delete what was found in each artifact named, so the proxy analyses it again on its next fetch: install scripts, source, attestations, signatures, VirusTotal and each detector. Decisions are kept. Exits 1 when nothing is recorded on it
 
-Usage: byrle artifact reanalyse <--digest <DIGEST>|--purl <PURL>|--npm <NAME@VERSION>>
+Usage: byrle artifact reanalyse <--digest <DIGEST>|--purl <PURL>|--npm <NAME@VERSION>|--python <NAME==VERSION>|--cargo <NAME@VERSION>|--go <MODULE@VERSION>|--java <GROUP:ARTIFACT:VERSION>>
 
 Options:
-      --digest <DIGEST>     One artifact's digest, for example sha512-...
-      --purl <PURL>         One package version, for example pkg:npm/ms@2.1.3. A PyPI version has one artifact per file
-      --npm <NAME@VERSION>  One npm package version as npm's errors print it, for example @babel/core@7.0.0
-  -h, --help                Print help
+      --digest <DIGEST>                One artifact's digest, for example sha512-...
+      --purl <PURL>                    One package version, for example pkg:npm/ms@2.1.3. A PyPI version has one artifact per file
+      --npm <NAME@VERSION>             One npm package version as npm prints it, for example @babel/core@7.0.0
+      --python <NAME==VERSION>         One PyPI version as pip and uv print it, for example requests==2.32.3
+      --cargo <NAME@VERSION>           One crate version as cargo prints it, for example serde@1.0.200 or "serde v1.0.200"
+      --go <MODULE@VERSION>            One Go module version as go prints it, for example golang.org/x/text@v0.14.0
+      --java <GROUP:ARTIFACT:VERSION>  One Maven version as mvn and Gradle print it, for example org.slf4j:slf4j-api:jar:2.0.13
+  -h, --help                           Print help

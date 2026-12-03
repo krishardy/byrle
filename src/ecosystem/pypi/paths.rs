@@ -227,10 +227,52 @@ fn artifact(filename: &str, project: Option<&str>) -> RequestTarget {
         .unwrap_or(RequestTarget::Unrecognised)
 }
 
+/// The name and version in a requirement as pip and uv print it in an error, such as
+/// `requests==2.32.3`. Extras, as in `requests[socks]==2.32.3`, are dropped. The version
+/// must be one PEP 440 version, not `===`, a wildcard or a range.
+pub fn printed(spec: &str) -> Result<(&str, &str), String> {
+    let (name, version) = spec.split_once("==").ok_or("it has no ==version")?;
+    let name = name.split_once('[').map_or(name, |(bare, _)| bare).trim();
+    let version = version.trim();
+    if version.starts_with('=')
+        || crate::intel::range::VersionOrder::Pep440
+            .parse(version)
+            .is_none()
+    {
+        return Err(format!("`{version}` is not one version"));
+    }
+    Ok((name, version))
+}
+
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use super::*;
+
+    /// `explain --python` takes a requirement as pip and uv print it, extras dropped.
+    #[test]
+    fn a_requirement_with_one_version_is_its_purl() {
+        let purl = |spec| super::super::REGISTRY.printed_purl(spec);
+        for (spec, said) in [
+            ("requests==2.32.3", "pkg:pypi/requests@2.32.3"),
+            ("Requests[socks] == 2.32.3.", "pkg:pypi/requests@2.32.3"),
+            ("zope.interface==7.0rc1", "pkg:pypi/zope-interface@7.0rc1"),
+        ] {
+            assert_eq!(purl(spec).as_deref(), Ok(said), "{spec}");
+        }
+        for (spec, why) in [
+            ("requests", "it has no ==version"),
+            ("requests>=2.0", "it has no ==version"),
+            ("requests===2.0", "`=2.0` is not one version"),
+            ("requests==2.*", "`2.*` is not one version"),
+            ("requests==2.0,<3", "`2.0,<3` is not one version"),
+            ("a/b==1.0", "malformed"),
+        ] {
+            let refused = purl(spec).expect_err(spec);
+            let start = format!("`{spec}` is not a PyPI name==version: {why}");
+            assert!(refused.starts_with(&start), "{spec}: {refused}");
+        }
+    }
 
     use super::super::wire::parse;
     use super::super::{INDEX, fixture};

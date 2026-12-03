@@ -628,11 +628,21 @@ pub const DETECTORS: Var = runtime(
     "BYRLE_DETECTORS",
     "",
     &[
-        "detectors run on each version served, `name=command argument...`, separated by `;`;",
-        "{ecosystem}, {name} and {version} in the arguments are replaced. A detector is given",
-        "PATH, HOME, SOCKS and the forward proxies, and nothing else",
+        "detectors run on each version served, separated by `;`: `name=url`, a detector",
+        "service asked with BYRLE_DETECTOR_KEY, or `name=command argument...`, whose",
+        "{ecosystem}, {name} and {version} are replaced. A command is given PATH, HOME, SOCKS",
+        "and the forward proxies, and nothing else",
     ],
 );
+pub const DETECTOR_KEY: Var = runtime(
+    "BYRLE_DETECTOR_KEY",
+    "",
+    &[
+        "the shared key, at least 32 characters, sent as `Authorization: Bearer` to each",
+        "detector BYRLE_DETECTORS names by an http or https URL",
+    ],
+)
+.secret();
 pub const DETECTOR_SOCKS: Var = other(
     Kind::External,
     "SOCKS",
@@ -820,7 +830,7 @@ pub const UV_FILE: Var = other(
 );
 
 /// Every variable, in the order `--help` lists them.
-pub const ALL: [Var; 100] = [
+pub const ALL: [Var; 101] = [
     LISTEN,
     UPSTREAM_NPM,
     UPSTREAM_PYPI,
@@ -880,6 +890,7 @@ pub const ALL: [Var; 100] = [
     ALLOCATOR_PURGE_DELAY_MS,
     SOURCE_ARCHIVES,
     DETECTORS,
+    DETECTOR_KEY,
     DETECTOR_SOCKS,
     VIRUSTOTAL_API_KEY,
     VIRUSTOTAL_MODE,
@@ -1401,6 +1412,11 @@ impl<L: Fn(&str) -> Option<OsString>> Env<L> {
                     .collect()
             })
             .unwrap_or_default())
+    }
+
+    /// The key each detector service is asked with, `None` when it is not set.
+    pub fn detector_key(&self) -> Result<Option<String>, EnvError> {
+        self.text(DETECTOR_KEY)
     }
 
     /// All a detector is given of this environment: `PATH`, `HOME`, `SOCKS` and the forward
