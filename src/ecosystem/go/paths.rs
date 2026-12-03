@@ -196,10 +196,58 @@ pub fn document_from_content_type(content_type: Option<&str>) -> Option<Document
     }
 }
 
+/// The module path and version in a `module@version` as go prints it in an error, such as
+/// `golang.org/x/text@v0.14.0`. The version must be `v` and a semantic version.
+pub fn printed(spec: &str) -> Result<(&str, &str), String> {
+    let (path, version) = spec.rsplit_once('@').ok_or("it has no @version")?;
+    if !super::wire::is_version(version) {
+        return Err(format!(
+            "`{version}` is not one version: v and a semantic version"
+        ));
+    }
+    Ok((path, version))
+}
+
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use super::*;
+
+    /// `explain --go` takes a module@version as go's errors print it.
+    #[test]
+    fn a_module_at_version_is_its_purl() {
+        let purl = |spec| super::super::REGISTRY.printed_purl(spec);
+        for (spec, said) in [
+            (
+                "golang.org/x/text@v0.14.0",
+                "pkg:golang/golang.org/x/text@v0.14.0",
+            ),
+            (
+                "golang.org/x/text@v0.14.0:",
+                "pkg:golang/golang.org/x/text@v0.14.0",
+            ),
+            (
+                "github.com/a/b@v0.0.0-20240101000000-abcdefabcdef",
+                "pkg:golang/github.com/a/b@v0.0.0-20240101000000-abcdefabcdef",
+            ),
+            (
+                "github.com/a/b@v2.0.0+incompatible",
+                "pkg:golang/github.com/a/b@v2.0.0+incompatible",
+            ),
+        ] {
+            assert_eq!(purl(spec).as_deref(), Ok(said), "{spec}");
+        }
+        for (spec, why) in [
+            ("golang.org/x/text", "it has no @version"),
+            ("golang.org/x/text@0.14.0", "`0.14.0` is not one version"),
+            ("golang.org/x/text@latest", "`latest` is not one version"),
+            ("Text@v1.0.0", "malformed"),
+        ] {
+            let refused = purl(spec).expect_err(spec);
+            let start = format!("`{spec}` is not a Go module@version: {why}");
+            assert!(refused.starts_with(&start), "{spec}: {refused}");
+        }
+    }
 
     fn key(path: &str) -> PackageKey {
         PackageKey::from_registry_name(Ecosystem::Go, path).expect("a module path")

@@ -121,9 +121,12 @@ Proxy configuration, all through the environment:
                                     system; 0 returns it at once (default 0)
   BYRLE_SOURCE_ARCHIVES             host of the GitHub archives each artifact is compared with, the source
                                     its metadata names; off turns the comparison off (default https://codeload.github.com)
-  BYRLE_DETECTORS                   detectors run on each version served, `name=command argument...`, separated by `;`;
-                                    {ecosystem}, {name} and {version} in the arguments are replaced. A detector is given
-                                    PATH, HOME, SOCKS and the forward proxies, and nothing else
+  BYRLE_DETECTORS                   detectors run on each version served, separated by `;`: `name=url`, a detector
+                                    service asked with BYRLE_DETECTOR_KEY, or `name=command argument...`, whose
+                                    {ecosystem}, {name} and {version} are replaced. A command is given PATH, HOME, SOCKS
+                                    and the forward proxies, and nothing else
+  BYRLE_DETECTOR_KEY                the shared key, at least 32 characters, sent as `Authorization: Bearer` to each
+                                    detector BYRLE_DETECTORS names by an http or https URL
   BYRLE_VIRUSTOTAL_API_KEY          key each artifact's SHA-256 is looked up on VirusTotal with, a report-only
                                     signal. Unset, VirusTotal is not asked
   BYRLE_VIRUSTOTAL_MODE             "upload" also sends VirusTotal an artifact it does not know, when it came from

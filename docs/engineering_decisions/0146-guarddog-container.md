@@ -1,6 +1,7 @@
 # GuardDog runs in its own container
 
 - **Number:** 0146
+- **Superseded by:** [0150-detector-services](0150-detector-services.md)
 - **Status:** Implemented 2026-11-25. `container/Containerfile.guarddog`,
   `container/guarddog-requirements.txt`, `container/guarddog-byrle.sh`,
   `scripts/make/guarddog-image.sh` (`make guarddog-image`).

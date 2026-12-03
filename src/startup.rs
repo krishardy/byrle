@@ -3,7 +3,7 @@
 //! Logs what each `crate::env` value means as the proxy starts. `main` keeps the logging
 //! setup, the listener and the exit codes.
 
-use crate::analysis::detector::{Command, Detector};
+use crate::analysis::detector::Detector;
 use std::ffi::OsString;
 use std::path::Path;
 use std::sync::Arc;
@@ -451,16 +451,22 @@ async fn detectors<L: Fn(&str) -> Option<OsString>>(
     upstreams: &crate::ecosystem::Upstreams,
 ) -> Result<Vec<Arc<dyn Detector>>, StartupError> {
     let mut configured = publishers(environment, client, upstreams)?;
+    let key = environment.detector_key()?;
     for spec in environment.detectors()? {
-        let detector = Command::configured(&spec, environment.detector_environment())
-            .await
-            .map_err(|e| StartupError::Unusable(format!("{}: {e}", env::DETECTORS)))?;
+        let detector = crate::analysis::detector::configured(
+            &spec,
+            environment.detector_environment(),
+            client,
+            key.as_deref(),
+        )
+        .await
+        .map_err(|e| StartupError::Unusable(format!("{}: {e}", env::DETECTORS)))?;
         info!(
             byrle.detector = detector.name(),
             byrle.detector.version = detector.version(),
             "detector on: each version served is run through it, and each rule it fires is a signal"
         );
-        configured.push(Arc::new(detector));
+        configured.push(detector);
     }
     Ok(configured)
 }
@@ -1367,6 +1373,7 @@ mod tests {
             (vec![], env::MAX_CONCURRENT_ANALYSES),
             (vec![], env::SOURCE_ARCHIVES),
             (vec![], env::DETECTORS),
+            (vec![], env::DETECTOR_KEY),
             (vec![], env::MAX_TRAFFIC_CLIENTS),
             (vec![], env::WATCH_MAX_VERSIONS),
             (vec![], env::MAX_INDEXES_PER_FILE),
