@@ -99,10 +99,45 @@ pub fn document_from_content_type(content_type: Option<&str>) -> Option<Document
     (crate::route::media_type(content_type)? == "text/plain").then_some(DocumentKind::IndexLines)
 }
 
+/// The name and version in a crate version as cargo prints it in an error, `serde v1.0.200`,
+/// or as a package ID, `serde@1.0.200`. The version must be one semantic version.
+pub fn printed(spec: &str) -> Result<(&str, &str), String> {
+    let (name, version) = spec
+        .split_once('@')
+        .or_else(|| spec.split_once(" v"))
+        .ok_or("it has no @version or v<version>")?;
+    semver::Version::parse(version).map_err(|e| format!("`{version}` is not one version: {e}"))?;
+    Ok((name.trim(), version))
+}
+
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use super::*;
+
+    /// `explain --cargo` takes a crate version as cargo's errors and package IDs print it.
+    #[test]
+    fn a_crate_version_as_cargo_prints_it_is_its_purl() {
+        let purl = |spec| super::super::REGISTRY.printed_purl(spec);
+        for (spec, said) in [
+            ("serde@1.0.200", "pkg:cargo/serde@1.0.200"),
+            ("`serde v1.0.200`", "pkg:cargo/serde@1.0.200"),
+            ("Serde v1.0.200-rc.1.", "pkg:cargo/serde@1.0.200-rc.1"),
+        ] {
+            assert_eq!(purl(spec).as_deref(), Ok(said), "{spec}");
+        }
+        for (spec, why) in [
+            ("serde", "it has no @version or v<version>"),
+            ("serde 1.0.200", "it has no @version or v<version>"),
+            ("serde@^1.0", "`^1.0` is not one version"),
+            ("serde v1", "`1` is not one version"),
+            ("a/b@1.0.0", "malformed"),
+        ] {
+            let refused = purl(spec).expect_err(spec);
+            let start = format!("`{spec}` is not a crate name@version or name v<version>: {why}");
+            assert!(refused.starts_with(&start), "{spec}: {refused}");
+        }
+    }
 
     fn key(name: &str) -> PackageKey {
         PackageKey::from_registry_name(Ecosystem::Cargo, name).expect("a crate name")

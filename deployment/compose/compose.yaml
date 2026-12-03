@@ -66,6 +66,30 @@ services:
       db:
         condition: service_healthy
 
+  # GuardDog as a detector service, started with `--profile guarddog`, which byrle asks
+  # over the compose network: BYRLE_DETECTORS=guarddog=http://guarddog:8000 in .env. It is
+  # built from this repository's container/, and is given the shared key alone of .env.
+  # byrle refuses to start until it answers, and restarts until then.
+  # See docs/engineering_decisions/0150-detector-services.md.
+  guarddog:
+    profiles: [guarddog]
+    build:
+      context: ../../container
+      dockerfile: Containerfile.guarddog
+    image: localhost/byrle-guarddog:3.2.0
+    restart: unless-stopped
+    environment:
+      BYRLE_DETECTOR_KEY: ${BYRLE_DETECTOR_KEY:-}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=1g
+    volumes:
+      - guarddog-cache:/var/cache/guarddog
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    pids_limit: 256
+    mem_limit: 2g
+
   nginx:
     image: docker.io/library/nginx:1.30-alpine@sha256:901e593c95dc85f5a729f5765516321366ef4ac401821431d408897e95287d0a
     restart: unless-stopped
@@ -90,3 +114,4 @@ services:
 volumes:
   db:
   state:
+  guarddog-cache:

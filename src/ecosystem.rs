@@ -575,6 +575,9 @@ pub struct Registry {
     /// A non-empty registry name as a purl namespace and name.
     pub split_name: SplitName,
 
+    /// One version as this ecosystem's clients print it, for its flag (0149-printed-versions.md).
+    pub printed: Printed,
+
     /// A name as intel stores it, so a lookup by the package key's name finds it.
     pub canonical_name: fn(&str) -> String,
 
@@ -851,7 +854,28 @@ pub fn selector_name(ecosystem: &str, name: &str) -> String {
 /// See [`Registry::split_name`].
 pub type SplitName = fn(&str) -> Result<(Option<String>, String), IdentityError>;
 
+/// See [`Registry::printed`].
+#[derive(Debug, Clone, Copy)]
+pub struct Printed {
+    /// What a client prints, after "is not", such as `an npm name@version`.
+    pub what: &'static str,
+    /// The name and the one version in what a client printed, or why it has none.
+    pub split: for<'a> fn(&'a str) -> Result<(&'a str, &'a str), String>,
+}
+
 impl Registry {
+    /// The purl of `spec`, one version as this ecosystem's clients print it in an error.
+    /// Whitespace, the backticks cargo quotes with, and a trailing `.` or `:`, where an
+    /// error's sentence or clause ends, are dropped.
+    pub fn printed_purl(&self, spec: &str) -> Result<String, String> {
+        let trimmed = spec.trim().trim_end_matches(['.', ':']).trim_matches('`');
+        let refused = |why: String| format!("`{spec}` is not {}: {why}", self.printed.what);
+        let (name, version) = (self.printed.split)(trimmed).map_err(refused)?;
+        PackageKey::from_registry_name(self.ecosystem, name)
+            .and_then(|key| key.at_version(version))
+            .map(|reference| reference.to_string())
+            .map_err(|e| refused(e.to_string()))
+    }
     /// What `path` refers to, in this registry's spelling.
     pub fn classify(&self, path: &str) -> RequestTarget {
         (self.classify_path)(path)
@@ -1488,11 +1512,11 @@ mod table {
     }
 
     /// Only declarations name an ecosystem outside its adapter (docs/cargo-plan.md step 1),
-    /// and `--npm`'s call to npm's (0143-explain-by-npm-name.md).
+    /// and each ecosystem flag's call to its row (0149-printed-versions.md).
     #[test]
     fn only_the_adapters_name_an_ecosystem() {
         let allowed: std::collections::BTreeMap<String, usize> = [
-            ("src/cli.rs", 1),
+            ("src/cli.rs", 5),
             ("src/ecosystem.rs", 5),
             ("src/env.rs", 8),
             ("src/identity.rs", 15),

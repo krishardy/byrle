@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build the GuardDog image container/guarddog-byrle.sh runs, from container/Containerfile.guarddog.
+# Build the GuardDog detector service's image from container/Containerfile.guarddog, which
+# `make start-guarddog` runs.
 #
 # Usage: guarddog-image.sh [IMAGE]   (default localhost/byrle-guarddog:3.2.0)
 set -euo pipefail
@@ -9,4 +10,4 @@ image="${1:-localhost/byrle-guarddog:3.2.0}"
 
 podman build --tag "$image" --file "$repo_root/container/Containerfile.guarddog" \
     "$repo_root/container"
-podman run --rm --pull=never "$image" --version
+podman run --rm --pull=never --entrypoint guarddog "$image" --version

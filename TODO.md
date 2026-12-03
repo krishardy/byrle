@@ -561,14 +561,16 @@ Items that I've added that are not stage-bound.
           machine and compare with the release's `.sha256` files. If it is, publish the
           sums only after an independent rebuild matches, signed with the owner's key.
 
-58. To byrle explain, add --java, --python, --go, --cargo options (ecosystem-specific dependency lookups, similar to --npm)
+58. [x] To byrle explain, add --java, --python, --go, --cargo options (ecosystem-specific dependency lookups, similar to --npm)
+    Done 2026-11-26: [printed-versions](docs/engineering_decisions/0149-printed-versions.md).
+    `explain`, `artifact show` and `artifact reanalyse` (alias `reanalyze`) take each.
 
 59. [ ] Separate, well-scoped read-only, read-write and admin database users. Raised
     2026-11-26. Each action uses the user its access needs, chosen through a database
     connection broker interface. Today every action connects as the one role in
     `BYRLE_DATABASE_URL`.
 
-60. [ ] Run each external tool a detector calls, such as GuardDog, as a microservice
+60. [x] Run each external tool a detector calls, such as GuardDog, as a microservice
     container. Raised 2026-11-26. The caller sends a shared key that authenticates it to
     the service, with the data the call needs. Today `container/guarddog-byrle.sh` starts
     a container per scan with `podman run`
@@ -576,6 +578,9 @@ Items that I've added that are not stage-bound.
     byrle itself runs in a container, as the release image does, that needs a container
     runtime inside byrle's container (Docker-in-Docker). A service container beside byrle's
     is reached over the network instead.
+    Done 2026-11-26: [detector-services](docs/engineering_decisions/0150-detector-services.md).
+    `BYRLE_DETECTORS=guarddog=http://<host>:8000` with `BYRLE_DETECTOR_KEY`; `make
+    start-guarddog` on the host, `--profile guarddog` in `deployment/compose`.
 
 ## Architecture Refactor
 

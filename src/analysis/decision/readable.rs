@@ -284,6 +284,7 @@ mod tests {
 
     fn at_a_fixed_time(mut decided: Decided) -> Decided {
         decided.at = "2026-11-25T05:32:50Z".to_owned();
+        decided.disposition.build = "0.1.0".to_owned();
         decided
     }
 

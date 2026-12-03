@@ -61,6 +61,10 @@ pub const REGISTRY: Registry = Registry {
     uncovered_metadata: UncoveredMetadata::FilterWithoutIntel,
     versions: VersionOrder::Maven,
     split_name: paths::split_name,
+    printed: crate::ecosystem::Printed {
+        what: "a Maven groupId:artifactId:version",
+        split: paths::printed,
+    },
     canonical_name: paths::canonical_name,
     selector_name: paths::canonical_name,
     intel_alias: |_| None,

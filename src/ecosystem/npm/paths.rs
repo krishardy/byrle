@@ -34,23 +34,17 @@ pub fn split_name(name: &str) -> Result<(Option<String>, String), IdentityError>
     Ok((Some(scope.to_owned()), rest.to_owned()))
 }
 
-/// The purl for `spec`, an npm `name@version` as npm prints it in an error, such as
-/// `@babel/core@7.0.0`. A trailing `.`, where npm ends its sentence, is dropped. The version
-/// starts at the last `@` past the first character, so a scope's `@` stays in the name, and
-/// must be one version, not a range.
-pub fn printed_purl(spec: &str) -> Result<String, String> {
-    let trimmed = spec.trim().trim_end_matches('.');
-    let refused = |why: String| format!("`{spec}` is not an npm name@version: {why}");
-    let Some(at) = trimmed.get(1..).and_then(|rest| rest.rfind('@')) else {
-        return Err(refused("it has no @version".to_owned()));
-    };
-    let (name, version) = (&trimmed[..=at], &trimmed[at + 2..]);
-    semver::Version::parse(version)
-        .map_err(|e| refused(format!("`{version}` is not one version: {e}")))?;
-    PackageKey::from_registry_name(Ecosystem::Npm, name)
-        .and_then(|key| key.at_version(version))
-        .map(|reference| reference.to_string())
-        .map_err(|e| refused(e.to_string()))
+/// The name and version in an npm `name@version` as npm prints it in an error, such as
+/// `@babel/core@7.0.0`. The version starts at the last `@` past the first character, so a
+/// scope's `@` stays in the name, and must be one version, not a range.
+pub fn printed(spec: &str) -> Result<(&str, &str), String> {
+    let at = spec
+        .get(1..)
+        .and_then(|rest| rest.rfind('@'))
+        .ok_or("it has no @version")?;
+    let (name, version) = (&spec[..=at], &spec[at + 2..]);
+    semver::Version::parse(version).map_err(|e| format!("`{version}` is not one version: {e}"))?;
+    Ok((name, version))
 }
 
 /// Whether npm could publish `name`: the scope and the name in characters
@@ -195,6 +189,10 @@ mod tests {
     use super::*;
 
     use crate::ecosystem::npm::{NormalizeError, normalize_packument, normalized};
+
+    fn printed_purl(spec: &str) -> Result<String, String> {
+        crate::ecosystem::npm::REGISTRY.printed_purl(spec)
+    }
 
     /// `explain --npm` takes the name@version npm prints, scoped or not, with the `.` that ends
     /// npm's sentence.
