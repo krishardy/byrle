@@ -258,8 +258,7 @@ fn life(signature: &Signature, created: u32) -> (u32, Option<u32>) {
     let made = signature.created().map_or(0, |t| t.as_secs());
     let expires = signature
         .key_expiration_time()
-        .map(|d| d.as_secs())
-        .filter(|secs| *secs > 0)
+        .and_then(|d| d.as_secs())
         .map(|secs| created.saturating_add(secs));
     (made, expires)
 }
@@ -481,7 +480,15 @@ mod tests {
         use pgp::packet::{
             RevocationCode, Signature, SignatureConfig, SignatureType, Subpacket, SubpacketData,
         };
-        use pgp::types::{Duration, KeyDetails, Password, SigningKey, Timestamp};
+        use pgp::types::{ExpirationDuration, KeyDetails, Password, SigningKey, Timestamp};
+
+        /// A key expiration time of `secs` after the key was made; 0 is never.
+        pub fn lifetime(secs: u32) -> ExpirationDuration {
+            std::num::NonZeroU32::new(secs).map_or(
+                ExpirationDuration::NoExpiration,
+                ExpirationDuration::from_secs,
+            )
+        }
 
         /// Now, which the key's own self-signatures are made at.
         pub fn now() -> u32 {
@@ -510,7 +517,7 @@ mod tests {
                 .subkeys(vec![sub])
                 .build()
                 .unwrap()
-                .generate(rand::thread_rng())
+                .generate(&mut rand::rng())
                 .unwrap()
         }
 
@@ -559,7 +566,7 @@ mod tests {
                 SignatureType::Key,
                 Some(at),
                 &key.primary_key,
-                vec![SubpacketData::KeyExpirationTime(Duration::from_secs(after))],
+                vec![SubpacketData::KeyExpirationTime(lifetime(after))],
             )
             .sign_key(
                 &key.primary_key,
@@ -662,7 +669,10 @@ mod tests {
             .direct_signatures
             .push(expiring(&key, base + 10, 0));
         assert!(
-            matches!(judged(&at(200), never, data), Signed::Verified { .. }),
+            matches!(
+                judged(&at(200), never, data),
+                Signed::Verified { expired: None, .. }
+            ),
             "a key expiration time of 0 is no expiry"
         );
         let mut revoked = public();
@@ -711,7 +721,7 @@ mod tests {
             Some(base + 200),
             data,
         );
-        let life = pgp::types::Duration::from_secs(base + 100 - made());
+        let life = made::lifetime(base + 100 - made());
         let misnamed = config(
             SignatureType::Key,
             Some(base + 10),
@@ -769,7 +779,7 @@ mod tests {
             Signed::Verified { .. }
         ));
         let mut expires = public();
-        let life = pgp::types::Duration::from_secs(base + 100 - made());
+        let life = made::lifetime(base + 100 - made());
         let renewed = binding(
             &key,
             SignatureType::SubkeyBinding,

@@ -25,7 +25,7 @@ futures-util = { version = "0.3.34", default-features = false, features = ["std"
 getrandom = "0.3.4"
 jiff = "0.2.35"
 md-5 = { version = "0.10.6", default-features = false }
-pgp = { version = "=0.21.0", default-features = false }
+pgp = { version = "=0.23.1", default-features = false }
 purl = { version = "0.1.6", default-features = false }
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2", "stream"] }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -82,7 +82,7 @@ libc = "0.2.189"
 # docs/engineering_decisions/0077-coverage-counts-library-code-only.md.
 tracing = { version = "0.1.44", features = ["log-always"] }
 log = "0.4.34"
-rand = "0.8.6"
+rand = "0.10.5"
 ctor = "1.0.13"
 
 # `make mutants` builds one copy of the crate per mutant. No debug information: a mutant is

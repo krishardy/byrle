@@ -2,7 +2,9 @@
 
 - **Number:** 0128
 - **Status:** Decided by the user 2026-11-03. Implemented 2026-11-03: `accept_under_pgp`
-  and `built_under` in `scripts/make/check-deps.sh`.
+  and `built_under` in `scripts/make/check-deps.sh`. Ended 2026-12-23: `pgp` 0.23.1 builds
+  `crypto-bigint` 0.7.12, and the ignore and its check are removed.
+- **Superseded by:** [0152-pgp-0-23](0152-pgp-0-23.md)
 - **Related:** [sqlx-0-8-and-rsa-advisory](0028-sqlx-0-8-and-rsa-advisory.md),
   [maven-signatures](0113-maven-signatures.md)
 

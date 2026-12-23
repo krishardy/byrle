@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check each image pinned by digest in the files named: whether its tag still points at it.
 
-    image_digests.py <file>...
+    image_digests.py [--write] <file>...
 
 A reference is `<registry>/<repository>:<tag>@sha256:<digest>`, anywhere in a line. The
 digest asked for is the tag's index (its manifest list), the one digest that covers every
@@ -13,6 +13,11 @@ pinned. One with a `$` in it names a variable and is not read.
 One line per reference: `current`, or `moved` with the tag's digest now. Exits 0 when all
 are current and pinned, 1 when one moved or is not pinned, 2 when a registry could not be
 asked.
+
+With --write, for `make update-deps`, each moved reference is rewritten in its file to the
+tag's digest now, and reported as `updated`. The tag is kept: moving to a new tag, such as
+postgres 18 to 19, is a decision, not an update. Exits 0 then, unless a registry could not
+be asked; a line not pinned is still printed, since there is no digest to move.
 """
 
 import json
@@ -48,14 +53,17 @@ def tag_digest(registry, repository, tag):
         return response.headers["Docker-Content-Digest"]
 
 
-def main(paths):
+def main(argv):
+    write = argv[:1] == ["--write"]
+    paths = argv[1:] if write else argv
     status = 0
     for path in paths:
         with open(path) as f:
             text = f.read()
+        moved = text
         for name in UNPINNED.findall(text):
             print(f"{name}: not pinned by digest ({path})")
-            status = max(status, 1)
+            status = max(status, 0 if write else 1)
         for registry, repository, tag, pinned in sorted(set(REFERENCE.findall(text))):
             name = f"{registry}/{repository}:{tag}"
             if registry not in REGISTRIES:
@@ -70,9 +78,15 @@ def main(paths):
                 continue
             if now == pinned:
                 print(f"{name}: {pinned[:19]} is current ({path})")
+            elif write:
+                moved = moved.replace(f"{name}@{pinned}", f"{name}@{now}")
+                print(f"{name}: updated from {pinned[:19]} to {now[:19]} ({path})")
             else:
                 print(f"{name}: moved to {now}; {path} pins {pinned[:19]}")
                 status = max(status, 1)
+        if moved != text:
+            with open(path, "w") as f:
+                f.write(moved)
     return status
 
 

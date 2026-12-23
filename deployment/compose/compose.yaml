@@ -12,7 +12,7 @@ name: byrle
 
 services:
   db:
-    image: docker.io/library/postgres:18-alpine@sha256:b6972e1115a4ff8eba5d7f7d19184926d1e16d7d1136ae1e1a7ebf286da0f015
+    image: docker.io/library/postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     restart: unless-stopped
     environment:
       POSTGRES_USER: byrle
@@ -91,7 +91,7 @@ services:
     mem_limit: 2g
 
   nginx:
-    image: docker.io/library/nginx:1.30-alpine@sha256:901e593c95dc85f5a729f5765516321366ef4ac401821431d408897e95287d0a
+    image: docker.io/library/nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     restart: unless-stopped
     # The image fills /etc/nginx/templates/*.template from its environment and writes the
     # result to /etc/nginx/conf.d/. It replaces only variables that are set, so nginx's own,
