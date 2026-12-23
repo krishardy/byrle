@@ -24,7 +24,7 @@ help:
 	@echo "  release-image  build and push the release image from dist/image; TAG=, REPO="
 	@echo "  verify         formal verification (kani)"
 	@echo "  check-deps     vulnerable and out-of-date dependencies"
-	@echo "  update-deps    update Cargo.lock within the manifest's constraints"
+	@echo "  update-deps    update Cargo.lock within the manifest's constraints, and pinned image digests"
 	@echo "  start-dev-db   start the development Postgres in podman-compose, on 127.0.0.1:DEV_DB_PORT"
 	@echo "  start-dev-server  start-dev-db, then byrle on the host with cargo run, in the foreground"
 	@echo "  reset-dev-db   delete the development Postgres and its volume, then start-dev-db"

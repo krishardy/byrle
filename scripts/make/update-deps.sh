@@ -11,6 +11,11 @@
 # which four YAML parsers the spike actually ran against, and bumping it would replace
 # that record with a claim about versions nobody tested. `make check-deps` still audits
 # it for vulnerabilities, which is the half that has to stay current.
+#
+# Then each image deployment/ pins by digest is moved to the digest its tag has now, in
+# place, by scripts/make/lib/image_digests.py --write: the same files and the same check
+# `make check-deps` reports under "deployment images". The tag is kept: a new tag, such as
+# postgres 18 to 19, is an edit someone makes on purpose.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -28,11 +33,20 @@ cp "$lock" "$before"
 note "cargo update"
 cargo update --manifest-path "$repo_root/Cargo.toml"
 
-if diff -q "$before" "$lock" >/dev/null 2>&1; then
+note "deployment image digests"
+# shellcheck source=scripts/make/lib/image_pins.sh
+. "$repo_root/scripts/make/lib/image_pins.sh"
+pins_before="$(cat "${image_pin_files[@]}")"
+python3 -I "$repo_root/scripts/make/lib/image_digests.py" --write "${image_pin_files[@]}" \
+    | sed "s|$repo_root/||"
+
+if diff -q "$before" "$lock" >/dev/null 2>&1 \
+    && [[ "$(cat "${image_pin_files[@]}")" == "$pins_before" ]]; then
     note "nothing moved"
     exit 0
 fi
 
 note "next"
 echo "  make test         nothing here proves the new versions work"
+echo "  make smoke-compose the moved images, run as deployment/compose runs them"
 echo "  make check-deps   vulnerabilities, and what is still held back by a constraint"

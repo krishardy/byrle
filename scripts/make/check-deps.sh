@@ -75,45 +75,6 @@ if ! cargo audit --version >/dev/null 2>&1; then
     exit 1
 fi
 
-# The crates byrle depends on directly that `$1`, a `cargo tree -i` spec, is built under, one
-# per line. Every path is read (`--no-dedupe`), so a second route to it is not hidden.
-built_under() {
-    cargo tree -e normal --target all -i "$1" --prefix depth --no-dedupe 2>/dev/null \
-        | awk 'match($0, /^[0-9]+/) {
-                   depth = substr($0, 1, RLENGTH) + 0
-                   split(substr($0, RLENGTH + 1), words, " ")
-                   if (words[1] == "byrle") print parent[depth - 1]
-                   parent[depth] = words[1]
-               }' | sort -u || true
-}
-
-# Ignore advisory $1, against crate $2, only while byrle builds $2 under `pgp` alone, which
-# byrle calls only to verify Maven signatures with public keys. The premise is asserted
-# rather than trusted: any other route to $2 fails this check instead of the ignore quietly
-# covering it.
-accept_under_pgp() {
-    local advisory="$1" crate="$2" under
-    note "$advisory premise: $crate is built only for pgp"
-    under="$(built_under "$crate")"
-    if [[ -n "$under" && "$under" != "pgp" ]]; then
-        echo "    $crate is built for $(echo "$under" | paste -sd, -), not pgp alone."
-        echo "    The $advisory exception no longer holds; deal with the advisory."
-        failed=1
-    else
-        echo "    ok: $crate is built for ${under:-nothing}, which only verifies"
-        audit_args+=(--ignore "$advisory")
-    fi
-}
-
-# `rsa`'s private-key operations leak timing (Marvin). It is in Cargo.lock through
-# `sqlx-mysql` as well, which is not built
-# (docs/engineering_decisions/0028-sqlx-0-8-and-rsa-advisory.md).
-accept_under_pgp RUSTSEC-2023-0071 rsa
-# `crypto-bigint` 0.5's constant-time operations vary in time. `pgp` 0.21 reaches it through
-# `elliptic-curve` 0.13 and `cx448`, and verifying reads no secret
-# (docs/engineering_decisions/0128-crypto-bigint-advisory.md).
-accept_under_pgp RUSTSEC-2026-0387 crypto-bigint@0.5.5
-
 note "vulnerable dependencies (cargo audit)"
 
 # One probe, so the fallback is chosen by what actually happens rather than by guessing
@@ -251,11 +212,11 @@ done
 
 note "deployment images"
 # Each image deployment/ pins by digest, against the digest its tag has now. Reported, and
-# failed on only with CHECK_DEPS_STRICT=1.
+# failed on only with CHECK_DEPS_STRICT=1. `make update-deps` moves a moved one.
 images=0
-python3 -I "$repo_root/scripts/make/lib/image_digests.py" \
-    "$repo_root/deployment/compose/compose.yaml" "$repo_root/deployment/compose/env.example" \
-    "$repo_root/deployment/opentofu-aws/ecs.tf" "$repo_root/scripts/make/release-image.sh" \
+# shellcheck source=scripts/make/lib/image_pins.sh
+. "$repo_root/scripts/make/lib/image_pins.sh"
+python3 -I "$repo_root/scripts/make/lib/image_digests.py" "${image_pin_files[@]}" \
     | sed "s|$repo_root/||" || images=$?
 if [[ "$images" -ne 0 ]]; then
     if [[ "${CHECK_DEPS_STRICT:-0}" == "1" ]]; then

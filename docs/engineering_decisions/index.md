@@ -139,7 +139,7 @@ Implemented means it is in the code, and the file names where.
 | 0125 | [A Go version is dated by its record in sum.golang.org, placed in time by index.golang.org](0125-go-versions-dated-by-the-checksum-database.md) | Implemented 2026-10-30 |  |
 | 0126 | [An artifact or manifest is served to GET and HEAD only](0126-files-served-to-get-and-head-only.md) | Implemented 2026-11-03 |  |
 | 0127 | [An artifact or manifest answered with any 2xx is verified as a 200 is](0127-every-2xx-verified.md) | Implemented 2026-11-03 |  |
-| 0128 | [RUSTSEC-2026-0387 accepted while `crypto-bigint` 0.5.5 is built only for `pgp`](0128-crypto-bigint-advisory.md) | Implemented 2026-11-03 |  |
+| 0128 | [RUSTSEC-2026-0387 accepted while `crypto-bigint` 0.5.5 is built only for `pgp`](0128-crypto-bigint-advisory.md) | Superseded 2026-12-23 by pgp-0-23 | [0152](0152-pgp-0-23.md) |
 | 0129 | [An undated file is dated by its first sighting, and `cooldown_unanswered` refuses one with none](0129-undated-files-first-seen.md) | Implemented 2026-11-03 |  |
 | 0130 | [A stream that parses to under half its stored rows is not loaded, unless forced](0130-shrunk-stream-not-loaded.md) | Implemented 2026-11-04 |  |
 | 0131 | [A detector command that exits non-zero is not run, and a rule that could not run fires `error`](0131-detector-run-failures.md) | Implemented 2026-11-04 |  |
@@ -163,3 +163,4 @@ Implemented means it is in the code, and the file names where.
 | 0149 | [`explain` and `artifact` take a version as each ecosystem's clients print it](0149-printed-versions.md) | Implemented 2026-11-26 |  |
 | 0150 | [A detector can be a service, asked over HTTP with a shared key](0150-detector-services.md) | Implemented 2026-11-26 |  |
 | 0151 | [`make codeql` runs GitHub's code scanning queries locally, in `make sast`](0151-local-codeql.md) | Implemented 2026-12-23 |  |
+| 0152 | [`pgp` 0.23.1, which builds no crate with an open advisory](0152-pgp-0-23.md) | Implemented 2026-12-23 |  |

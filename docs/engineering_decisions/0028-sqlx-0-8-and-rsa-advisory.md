@@ -2,7 +2,9 @@
 
 - **Number:** 0028
 - **Status:** Implemented. Amended 2026-10-17: `rsa` is built for `pgp`. Amended 2026-11-13:
-  sqlx is on 0.9, with kani 0.68.0
+  sqlx is on 0.9, with kani 0.68.0. Amended 2026-12-23: `rsa` is 0.10.0, which
+  RUSTSEC-2023-0071 lists as patched, and the ignore and its premise check are removed
+  ([pgp-0-23](0152-pgp-0-23.md))
 - **Where:** `Cargo.toml` (sqlx `0.9`), `scripts/make/lib/sqlx-cli.sh` (sqlx-cli `0.9`),
   `scripts/make/dev-setup.sh` (kani `0.68.0`),
   `scripts/make/check-deps.sh` (the ignore and its premise check)

@@ -10,7 +10,7 @@
 
 locals {
   # The image compose.yaml uses. `make check-deps` reports when its tag has moved.
-  nginx_image = "docker.io/library/nginx:1.30-alpine@sha256:901e593c95dc85f5a729f5765516321366ef4ac401821431d408897e95287d0a"
+  nginx_image = "docker.io/library/nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce"
 
   logs = {
     logDriver = "awslogs"
