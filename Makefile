@@ -1,4 +1,4 @@
-.PHONY: help dev-setup build clean lint semgrep opengrep trufflehog trivy sast test test-integration coverage mutants mutants-status release-check release-binary release-image-context verify sqlx-prepare check-deps update-deps smoke-npm smoke-python smoke-cargo smoke-go smoke-maven smoke-npm-clients smoke-proxy smoke-tls-front smoke-compose ansible-check opentofu-check smoke-console bench memory retry-matrix offsite-urls inspect spike-config duplicates commit-fixup pr-signatures install-shellcheck install-opengrep install-java install-gradle ci-setup start-dev-db start-dev-server reset-dev-db guarddog-image
+.PHONY: help dev-setup build clean lint semgrep opengrep trufflehog trivy codeql sast test test-integration coverage mutants mutants-status release-check release-binary release-image-context verify sqlx-prepare check-deps update-deps smoke-npm smoke-python smoke-cargo smoke-go smoke-maven smoke-npm-clients smoke-proxy smoke-tls-front smoke-compose ansible-check opentofu-check smoke-console bench memory retry-matrix offsite-urls inspect spike-config duplicates commit-fixup pr-signatures install-shellcheck install-opengrep install-codeql install-java install-gradle ci-setup start-dev-db start-dev-server reset-dev-db guarddog-image start-guarddog
 
 help:
 	@echo "byrle targets:"
@@ -10,7 +10,8 @@ help:
 	@echo "  opengrep       semgrep's rules run by opengrep, not part of sast"
 	@echo "  trufflehog     credential scanning (working tree and git history)"
 	@echo "  trivy          container/Containerfile misconfigurations and dev image vulnerabilities"
-	@echo "  sast           semgrep + trufflehog + trivy"
+	@echo "  codeql         CodeQL with GitHub code scanning's queries, rust, python and actions"
+	@echo "  sast           semgrep + trufflehog + trivy + codeql"
 	@echo "  test           unit tests"
 	@echo "  test-integration  tests needing a real Postgres, in a container or local cluster"
 	@echo "  sqlx-prepare   regenerate .sqlx/, the offline query cache"
@@ -27,7 +28,8 @@ help:
 	@echo "  start-dev-db   start the development Postgres in podman-compose, on 127.0.0.1:DEV_DB_PORT"
 	@echo "  start-dev-server  start-dev-db, then byrle on the host with cargo run, in the foreground"
 	@echo "  reset-dev-db   delete the development Postgres and its volume, then start-dev-db"
-	@echo "  guarddog-image build the GuardDog image container/guarddog-byrle.sh runs"
+	@echo "  guarddog-image build the GuardDog detector service's image"
+	@echo "  start-guarddog start the GuardDog detector service on 127.0.0.1:GUARDDOG_PORT (8090)"
 	@echo "  smoke-npm      what the proxy does, checked with npm"
 	@echo "  smoke-python   what the proxy does for PyPI, checked with pip and uv"
 	@echo "  smoke-cargo    what the proxy does for crates.io, checked with cargo"
@@ -54,9 +56,10 @@ help:
 	@echo "                 signature GitHub verified"
 	@echo "  install-shellcheck  the pinned shellcheck into ~/.local/bin, or SHELLCHECK_DEST"
 	@echo "  install-opengrep    the pinned opengrep into ~/.local/bin, or OPENGREP_DEST"
+	@echo "  install-codeql the pinned CodeQL bundle into ~/.local/share/codeql, or CODEQL_DEST"
 	@echo "  install-java   the pinned JDK and Maven into ~/.local, linked in ~/.local/bin"
 	@echo "  install-gradle the pinned Gradle into ~/.local, linked in ~/.local/bin"
-	@echo "  ci-setup       the tools CI job JOB=lint|test|sqlx needs"
+	@echo "  ci-setup       the tools CI job JOB=lint|test|sqlx|codeql needs"
 
 # The repository path as trufflehog sees it, which is the real path for a native
 # binary. Override it if trufflehog runs in a container, where the repository is
@@ -100,7 +103,10 @@ trufflehog:
 trivy:
 	@scripts/make/trivy.sh
 
-sast: semgrep trufflehog trivy
+codeql:
+	@scripts/make/codeql.sh
+
+sast: semgrep trufflehog trivy codeql
 
 test:
 	@cargo test
@@ -152,6 +158,9 @@ reset-dev-db:
 
 guarddog-image:
 	@scripts/make/guarddog-image.sh
+
+start-guarddog:
+	@scripts/make/start-guarddog.sh
 
 smoke-npm:
 	@scripts/make/smoke-npm.sh
@@ -221,6 +230,9 @@ install-shellcheck:
 
 install-opengrep:
 	@scripts/make/install-opengrep.sh
+
+install-codeql:
+	@scripts/make/install-codeql.sh
 
 install-java:
 	@scripts/make/install-java.sh

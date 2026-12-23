@@ -1,11 +1,12 @@
-//! Detectors that report findings about a package version, which become signals in its risk
-//! score and refuse nothing. Built in: the metadata heuristics, the source comparison,
-//! VirusTotal, `trustpub`, `signing` and `archive`. Others are commands run on the version by name, GuardDog first.
-//! See docs/engineering_decisions/0092-detectors.md.
+//! Detectors that report findings about a package version, as signals that refuse nothing.
+//! Built in: metadata, source, VirusTotal, `trustpub`, `signing` and `archive`. Others are
+//! services asked about a version by name, GuardDog first, or commands run on it.
+//! See docs/engineering_decisions/0092-detectors.md and 0150-detector-services.md.
 
 pub mod archive;
 pub mod guarddog;
 pub mod metadata;
+pub mod service;
 pub mod signing;
 pub mod source;
 pub mod trustpub;
@@ -197,6 +198,52 @@ pub fn built_in<S: ?Sized>(detector: &dyn Detector<S>, subject: &S) -> (String, 
     (detector.name().to_owned(), detection)
 }
 
+/// The detector `spec` describes, `name=url` for a [`service::Remote`] asked with `key`, or
+/// `name=program argument...` for a [`Command`] given `environment`. Errors when the spec
+/// does not parse, a service has no key, or the detector does not say its version.
+pub async fn configured(
+    spec: &str,
+    environment: Vec<(String, OsString)>,
+    connection: &crate::service::Connection,
+    key: Option<&str>,
+) -> Result<std::sync::Arc<dyn Detector>, String> {
+    let (name, rest) = named(spec)?;
+    let rest = rest.trim();
+    if !rest.starts_with("http://") && !rest.starts_with("https://") {
+        return Ok(std::sync::Arc::new(
+            Command::configured(spec, environment).await?,
+        ));
+    }
+    let key = key.ok_or_else(|| {
+        format!(
+            "`{name}` is a service, which is asked with {}, and it is not set",
+            crate::env::DETECTOR_KEY
+        )
+    })?;
+    let remote = service::Remote::configured(name, rest, key, connection).await?;
+    Ok(std::sync::Arc::new(remote))
+}
+
+/// The name in `spec`, `name=rest`, and the rest. Errors when there is no `=`, or the name
+/// is not a-z, 0-9 and `-`, or is a detector built in.
+fn named(spec: &str) -> Result<(&str, &str), String> {
+    let (name, rest) = spec
+        .split_once('=')
+        .ok_or_else(|| format!("`{spec}` is not name=command or name=url"))?;
+    let name = name.trim();
+    if name.is_empty()
+        || !name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    {
+        return Err(format!("`{name}` is not a detector name: a-z, 0-9 and -"));
+    }
+    if BUILT_IN.contains(&name) {
+        return Err(format!("`{name}` is the name of a detector built in"));
+    }
+    Ok((name, rest))
+}
+
 /// A detector that is a command printing GuardDog's JSON, run as 0092-detectors.md says.
 #[derive(Debug, Clone)]
 pub struct Command {
@@ -225,20 +272,7 @@ impl Command {
         spec: &str,
         environment: Vec<(String, OsString)>,
     ) -> Result<Self, String> {
-        let (name, command) = spec
-            .split_once('=')
-            .ok_or_else(|| format!("`{spec}` is not name=command"))?;
-        let name = name.trim();
-        if name.is_empty()
-            || !name
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
-        {
-            return Err(format!("`{name}` is not a detector name: a-z, 0-9 and -"));
-        }
-        if BUILT_IN.contains(&name) {
-            return Err(format!("`{name}` is the name of a detector built in"));
-        }
+        let (name, command) = named(spec)?;
         let mut words = command.split_whitespace();
         let program = PathBuf::from(
             words
@@ -724,6 +758,60 @@ esac
         }
     }
 
+    /// A spec naming an http or https URL is a service, asked with the key; any other is a
+    /// command. A service without a key is refused before it is asked.
+    #[tokio::test]
+    async fn a_url_is_a_service_and_anything_else_a_command() {
+        let connection = crate::service::Connection::default();
+        let key = "test-key-test-key-test-key-test-";
+        let about = r#"{"version":"3.2.0","ecosystems":["npm"]}"#;
+        let addr =
+            crate::util::test_support::scripted(vec![crate::util::test_support::Answer::body(
+                about,
+            )])
+            .await;
+        let service = configured(
+            &format!("svc= http://{addr}"),
+            Vec::new(),
+            &connection,
+            Some(key),
+        )
+        .await
+        .expect("a service");
+        assert_eq!((service.name(), service.version()), ("svc", "3.2.0"));
+        let path = installed("detector-dispatch", FAKE);
+        let command = configured(
+            &format!("cmd={}", path.display()),
+            Vec::new(),
+            &connection,
+            None,
+        )
+        .await
+        .expect("a command");
+        assert_eq!((command.name(), command.version()), ("cmd", "9.9.9"));
+        for (spec, said) in [
+            (
+                "svc=https://host.test",
+                format!(
+                    "is asked with {}, and it is not set",
+                    crate::env::DETECTOR_KEY
+                ),
+            ),
+            ("Bad=https://host.test", "is not a detector name".to_owned()),
+        ] {
+            let error = configured(spec, Vec::new(), &connection, None)
+                .await
+                .err()
+                .expect("refused");
+            assert!(error.contains(&said), "{spec}: {error}");
+        }
+        let short = configured("svc=https://host.test", Vec::new(), &connection, Some("k"))
+            .await
+            .err()
+            .expect("refused");
+        assert!(short.contains("fewer than"), "{short}");
+    }
+
     /// Each spec that cannot be a detector is refused, and so is a program that prints no
     /// version or does not start.
     #[tokio::test]
@@ -731,7 +819,7 @@ esac
         let silent = installed("detector-silent", "#!/bin/sh\nexit 1\n");
         let silent = format!("silent={}", silent.display());
         for (spec, said) in [
-            ("no equals sign", "is not name=command"),
+            ("no equals sign", "is not name=command or name=url"),
             ("Bad=prog", "is not a detector name"),
             ("=prog", "is not a detector name"),
             ("metadata=prog", "is the name of a detector built in"),

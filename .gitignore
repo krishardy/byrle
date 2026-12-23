@@ -16,6 +16,7 @@ mutants.out.old/
 # Dot-directories that are part of the repository.
 !/.sqlx/
 !/.github/
+!/.codeql-allow
 
 # An operator's settings and secrets for deployment/.
 /deployment/compose/.env

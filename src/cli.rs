@@ -77,6 +77,7 @@ pub enum ArtifactCommand {
                        VirusTotal and each detector. Decisions are kept. Exits 1 when nothing \
                        is recorded on it"
     )]
+    #[command(visible_alias = "reanalyze")]
     Reanalyse(ReanalyseArtifact),
 }
 
@@ -103,28 +104,48 @@ pub enum Output {
     Json,
 }
 
-/// `artifact show --digest <digest>`, `--purl <purl>` or `--npm <name@version>`, exactly one.
+/// `artifact show --digest <digest>`, `--purl <purl>` or one ecosystem's flag, exactly one.
 #[derive(Debug, Default, PartialEq, Args)]
 #[group(required = true, multiple = false)]
 pub struct ArtifactTarget {
     /// One artifact's digest, for example sha512-...
-    #[arg(long, value_name = "DIGEST", value_parser = crate::analysis::decision::Artifact::digest)]
-    pub digest: Option<crate::analysis::decision::Artifact>,
+    #[arg(long, value_name = "DIGEST", value_parser = boxed(crate::analysis::decision::Artifact::digest))]
+    pub digest: Option<Boxed>,
     /// One package version, for example pkg:npm/ms@2.1.3. A PyPI version has one artifact per file
-    #[arg(long, value_name = "PURL", value_parser = crate::analysis::decision::Artifact::version)]
-    pub purl: Option<crate::analysis::decision::Artifact>,
-    /// One npm package version as npm's errors print it, for example @babel/core@7.0.0
-    #[arg(long, value_name = "NAME@VERSION", value_parser = npm_artifact)]
-    pub npm: Option<crate::analysis::decision::Artifact>,
+    #[arg(long, value_name = "PURL", value_parser = boxed(crate::analysis::decision::Artifact::version))]
+    pub purl: Option<Boxed>,
+    /// One npm package version as npm prints it, for example @babel/core@7.0.0
+    #[arg(long, value_name = "NAME@VERSION", value_parser = boxed(artifact_of(npm_purl)))]
+    pub npm: Option<Boxed>,
+    /// One PyPI version as pip and uv print it, for example requests==2.32.3
+    #[arg(long, value_name = "NAME==VERSION", value_parser = boxed(artifact_of(python_purl)))]
+    pub python: Option<Boxed>,
+    /// One crate version as cargo prints it, for example serde@1.0.200 or "serde v1.0.200"
+    #[arg(long, value_name = "NAME@VERSION", value_parser = boxed(artifact_of(cargo_purl)))]
+    pub cargo: Option<Boxed>,
+    /// One Go module version as go prints it, for example golang.org/x/text@v0.14.0
+    #[arg(long, value_name = "MODULE@VERSION", value_parser = boxed(artifact_of(go_purl)))]
+    pub go: Option<Boxed>,
+    /// One Maven version as mvn and Gradle print it, for example org.slf4j:slf4j-api:jar:2.0.13
+    #[arg(long, value_name = "GROUP:ARTIFACT:VERSION", value_parser = boxed(artifact_of(java_purl)))]
+    pub java: Option<Boxed>,
 }
 
 impl ArtifactTarget {
     /// The artifact asked about, from whichever argument was given.
     pub fn artifact(&self) -> &crate::analysis::decision::Artifact {
-        [&self.digest, &self.purl, &self.npm]
-            .into_iter()
-            .find_map(Option::as_ref)
-            .expect("clap requires one of the three")
+        [
+            &self.digest,
+            &self.purl,
+            &self.npm,
+            &self.python,
+            &self.cargo,
+            &self.go,
+            &self.java,
+        ]
+        .into_iter()
+        .find_map(Option::as_deref)
+        .expect("clap requires one of them")
     }
 }
 
@@ -283,7 +304,7 @@ pub struct History {
 /// How many entries `intel history` prints unless told.
 pub const DEFAULT_HISTORY_LIMIT: u32 = 20;
 
-/// `explain --policy`, `--purl <purl>` or `--npm <name@version>`, exactly one.
+/// `explain --policy`, `--purl <purl>` or one ecosystem's flag, exactly one.
 #[derive(Debug, Default, PartialEq, Args)]
 #[group(required = true, multiple = false)]
 pub struct Explain {
@@ -295,27 +316,87 @@ pub struct Explain {
     /// One package version, for example pkg:npm/lodash@4.17.21
     #[arg(long, value_name = "PURL")]
     pub purl: Option<String>,
-    /// One npm package version as npm's errors print it, for example @babel/core@7.0.0
+    /// One npm package version as npm prints it, for example @babel/core@7.0.0
     #[arg(long, value_name = "NAME@VERSION", value_parser = npm_purl)]
     pub npm: Option<String>,
+    /// One PyPI version as pip and uv print it, for example requests==2.32.3
+    #[arg(long, value_name = "NAME==VERSION", value_parser = python_purl)]
+    pub python: Option<String>,
+    /// One crate version as cargo prints it, for example serde@1.0.200 or "serde v1.0.200"
+    #[arg(long, value_name = "NAME@VERSION", value_parser = cargo_purl)]
+    pub cargo: Option<String>,
+    /// One Go module version as go prints it, for example golang.org/x/text@v0.14.0
+    #[arg(long, value_name = "MODULE@VERSION", value_parser = go_purl)]
+    pub go: Option<String>,
+    /// One Maven version as mvn and Gradle print it, for example org.slf4j:slf4j-api:jar:2.0.13
+    #[arg(long, value_name = "GROUP:ARTIFACT:VERSION", value_parser = java_purl)]
+    pub java: Option<String>,
 }
 
 impl Explain {
-    /// The purl asked about: `--purl` as given, or `--npm`'s as a purl. `None` for `--policy`.
+    /// The purl asked about: `--purl` as given, or an ecosystem's flag's as a purl. `None`
+    /// for `--policy`.
     pub fn purl(&self) -> Option<&str> {
-        self.purl.as_deref().or(self.npm.as_deref())
+        [
+            &self.purl,
+            &self.npm,
+            &self.python,
+            &self.cargo,
+            &self.go,
+            &self.java,
+        ]
+        .into_iter()
+        .find_map(Option::as_deref)
     }
 }
 
-/// `--npm`'s argument, an npm `name@version` as npm prints it, as a purl
-/// (0143-explain-by-npm-name.md).
+/// Each ecosystem flag's argument, one version as its clients print it, as a purl
+/// (0143-explain-by-npm-name.md, 0149-printed-versions.md).
 fn npm_purl(spec: &str) -> Result<String, String> {
-    crate::ecosystem::npm::paths::printed_purl(spec)
+    printed(crate::identity::Ecosystem::Npm, spec)
 }
 
-/// `artifact show --npm`'s argument as the version it names.
-fn npm_artifact(spec: &str) -> Result<crate::analysis::decision::Artifact, String> {
-    npm_purl(spec).and_then(|purl| crate::analysis::decision::Artifact::version(&purl))
+fn python_purl(spec: &str) -> Result<String, String> {
+    printed(crate::identity::Ecosystem::PyPI, spec)
+}
+
+fn cargo_purl(spec: &str) -> Result<String, String> {
+    printed(crate::identity::Ecosystem::Cargo, spec)
+}
+
+fn go_purl(spec: &str) -> Result<String, String> {
+    printed(crate::identity::Ecosystem::Go, spec)
+}
+
+fn java_purl(spec: &str) -> Result<String, String> {
+    printed(crate::identity::Ecosystem::Maven, spec)
+}
+
+/// `spec` as `ecosystem`'s clients print a version, as a purl.
+fn printed(ecosystem: crate::identity::Ecosystem, spec: &str) -> Result<String, String> {
+    crate::ecosystem::of(ecosystem).printed_purl(spec)
+}
+
+/// `purl`'s parse, then the version its purl names, for `artifact`'s flags.
+fn artifact_of(
+    purl: fn(&str) -> Result<String, String>,
+) -> impl Fn(&str) -> Result<crate::analysis::decision::Artifact, String> + Clone + Send + Sync + 'static
+{
+    move |spec| purl(spec).and_then(|purl| crate::analysis::decision::Artifact::version(&purl))
+}
+
+/// An artifact `artifact`'s flags parse, boxed so [`Command`] stays small.
+type Boxed = Box<crate::analysis::decision::Artifact>;
+
+/// `parse`, its artifact boxed.
+fn boxed(
+    parse: impl Fn(&str) -> Result<crate::analysis::decision::Artifact, String>
+    + Clone
+    + Send
+    + Sync
+    + 'static,
+) -> impl Fn(&str) -> Result<Boxed, String> + Clone + Send + Sync + 'static {
+    move |spec| parse(spec).map(Box::new)
 }
 
 #[derive(Debug, PartialEq, Subcommand)]
@@ -653,9 +734,30 @@ mod tests {
             version: "2.1.3".into(),
         };
         let digest = format!("sha512-{}", "A".repeat(86) + "==");
+        let version = |purl: &str| crate::analysis::decision::Artifact::version(purl).unwrap();
         for (flag, value, shown) in [
             ("--purl", "pkg:npm/ms@2.1.3", ms.clone()),
             ("--npm", "ms@2.1.3.", ms),
+            (
+                "--python",
+                "requests==2.32.3",
+                version("pkg:pypi/requests@2.32.3"),
+            ),
+            (
+                "--cargo",
+                "serde@1.0.200",
+                version("pkg:cargo/serde@1.0.200"),
+            ),
+            (
+                "--go",
+                "golang.org/x/text@v0.14.0",
+                version("pkg:golang/golang.org/x/text@v0.14.0"),
+            ),
+            (
+                "--java",
+                "org.slf4j:slf4j-api:2.0.13",
+                version("pkg:maven/org.slf4j/slf4j-api@2.0.13"),
+            ),
             (
                 "--digest",
                 digest.as_str(),
@@ -672,17 +774,24 @@ mod tests {
             assert_eq!(show.target.artifact(), &shown, "{flag}");
             assert_eq!(show.output, Output::Text, "{flag}");
         }
-        let Command::Artifact(ArtifactCommand::Reanalyse(reanalyse)) =
-            parse(&["artifact", "reanalyse", "--npm", "ms@2.1.3"])
-                .expect("parses")
-                .command
-        else {
-            panic!("artifact reanalyse");
-        };
-        assert_eq!(
-            reanalyse.target.artifact(),
-            &crate::analysis::decision::Artifact::parse("pkg:npm/ms@2.1.3").unwrap()
-        );
+        for (spelling, flag, value, purl) in [
+            ("reanalyse", "--npm", "ms@2.1.3", "pkg:npm/ms@2.1.3"),
+            (
+                "reanalyze",
+                "--go",
+                "golang.org/x/text@v0.14.0",
+                "pkg:golang/golang.org/x/text@v0.14.0",
+            ),
+        ] {
+            let Command::Artifact(ArtifactCommand::Reanalyse(reanalyse)) =
+                parse(&["artifact", spelling, flag, value])
+                    .expect("parses")
+                    .command
+            else {
+                panic!("artifact {spelling}");
+            };
+            assert_eq!(reanalyse.target.artifact(), &version(purl), "{spelling}");
+        }
         for (args, output) in [
             (["artifact", "show", "-o", "json"], Output::Json),
             (["artifact", "show", "--output", "text"], Output::Text),
@@ -731,6 +840,22 @@ mod tests {
         );
         for (args, purl) in [
             (["explain", "--npm", "a@1.0.0"], Some("pkg:npm/a@1.0.0")),
+            (
+                ["explain", "--python", "requests==2.32.3"],
+                Some("pkg:pypi/requests@2.32.3"),
+            ),
+            (
+                ["explain", "--cargo", "serde v1.0.200"],
+                Some("pkg:cargo/serde@1.0.200"),
+            ),
+            (
+                ["explain", "--go", "golang.org/x/text@v0.14.0"],
+                Some("pkg:golang/golang.org/x/text@v0.14.0"),
+            ),
+            (
+                ["explain", "--java", "org.slf4j:slf4j-api:jar:2.0.13"],
+                Some("pkg:maven/org.slf4j/slf4j-api@2.0.13"),
+            ),
             (
                 ["explain", "--purl", "pkg:npm/b@1.0.0"],
                 Some("pkg:npm/b@1.0.0"),
@@ -947,6 +1072,26 @@ mod tests {
                 ErrorKind::ArgumentConflict,
             ),
             (&["explain", "pkg:npm/a@1.0.0"], ErrorKind::UnknownArgument),
+            (
+                &["explain", "--go", "a.b/c@v1.0.0", "--java", "a:b:1.0"],
+                ErrorKind::ArgumentConflict,
+            ),
+            (&["explain", "--python", "a>=1"], ErrorKind::ValueValidation),
+            (
+                &["artifact", "show", "--cargo", "serde@^1"],
+                ErrorKind::ValueValidation,
+            ),
+            (
+                &[
+                    "artifact",
+                    "reanalyze",
+                    "--java",
+                    "a:b:1.0",
+                    "--npm",
+                    "a@1.0.0",
+                ],
+                ErrorKind::ArgumentConflict,
+            ),
             (&["explain", "--npm", "lodash"], ErrorKind::ValueValidation),
             (
                 &["explain", "--npm", "lodash@^4.0.0"],

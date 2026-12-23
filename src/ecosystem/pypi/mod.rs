@@ -73,6 +73,10 @@ pub const REGISTRY: Registry = Registry {
     uncovered_metadata: UncoveredMetadata::FilterWithoutIntel,
     versions: VersionOrder::Pep440,
     split_name: paths::split_name,
+    printed: crate::ecosystem::Printed {
+        what: "a PyPI name==version",
+        split: paths::printed,
+    },
     canonical_name: paths::canonical_name,
     selector_name: paths::canonical_name,
     intel_alias: |_| None,

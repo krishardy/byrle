@@ -1,0 +1,46 @@
+# CodeQL, as `make codeql` runs it, with its results uploaded to GitHub code scanning in
+# place of GitHub's default setup. See docs/engineering_decisions/0151-local-codeql.md.
+#
+# The upload is target/codeql/upload/, which leaves out the results .codeql-allow lists. It
+# runs when `make codeql` fails on a result too, so the result is shown on GitHub. It does
+# not run when there is nothing to upload, such as when the install failed, or for a pull
+# request from a fork, whose token cannot write security events.
+#
+# GitHub refuses this upload while the repository's default setup is on.
+#
+# No weekly scan, as the default setup has: the bundle is pinned in scripts/make/lib/codeql.sh,
+# so a scan of the same commit gives the same results. A new bundle is a push.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The extractor builds nothing; the cache keeps the crates cargo fetched. target/ holds
+      # the database, and is not kept.
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          cache-targets: false
+      - run: make ci-setup JOB=codeql
+      - run: make codeql
+      - if: >-
+          ${{ !cancelled() && hashFiles('target/codeql/upload/*.sarif') != ''
+          && (github.event_name != 'pull_request'
+          || github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: target/codeql/upload

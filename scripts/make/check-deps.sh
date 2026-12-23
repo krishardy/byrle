@@ -196,6 +196,12 @@ report_pin opengrep "$(curl -sSf https://api.github.com/repos/opengrep/opengrep/
     | tag_name || true)" \
     "$opengrep_version" scripts/make/lib/opengrep.sh
 
+# shellcheck source=scripts/make/lib/codeql.sh
+. "$repo_root/scripts/make/lib/codeql.sh"
+report_pin CodeQL "$(curl -sSf https://api.github.com/repos/github/codeql-action/releases/latest \
+    | tag_name || true)" \
+    "$codeql_version" scripts/make/lib/codeql.sh
+
 # shellcheck source=scripts/make/lib/java.sh
 . "$repo_root/scripts/make/lib/java.sh"
 report_pin JDK "$(curl -sSf https://api.github.com/repos/adoptium/temurin21-binaries/releases/latest \
