@@ -124,6 +124,13 @@ echo "==> trivy (container scanning, used by 'make sast')"
 # Not in Debian's or Ubuntu's archive; apt-get needs Aqua Security's repository first.
 system_package trivy trivy "'make sast' cannot scan container/Containerfile or the dev image."
 
+echo "==> codeql (dataflow analysis, used by 'make sast')"
+if need codeql; then
+    echo "    found $(codeql version --format=terse 2>/dev/null)"
+else
+    "$repo_root/scripts/make/install-codeql.sh" || echo "    'make sast' cannot run CodeQL."
+fi
+
 echo "==> shellcheck (shell linting, used by 'make lint')"
 if need shellcheck; then
     echo "    found $(shellcheck --version 2>/dev/null | awk '/^version:/ {print $2}')"

@@ -287,7 +287,7 @@ pub const OIDC_CLIENT_SECRET: Var = runtime(
     "",
     &["this console's client secret at BYRLE_OIDC_ISSUER"],
 )
-.secret();
+.shown_as_set();
 pub const OIDC_ALGORITHMS: Var = runtime(
     "BYRLE_OIDC_ALGORITHMS",
     "",
@@ -312,7 +312,7 @@ pub const RP_KEY: Var = runtime(
         "Make one with `openssl rand -hex 32`",
     ],
 )
-.secret();
+.shown_as_set();
 pub const REQUIRE_TOKEN: Var = runtime(
     "BYRLE_REQUIRE_TOKEN",
     "=0",
@@ -330,7 +330,7 @@ pub const TOKEN: Var = runtime(
         "`byrle token create`",
     ],
 )
-.secret();
+.shown_as_set();
 pub const REMOTE_URL: Var = runtime(
     "BYRLE_REMOTE_URL",
     "",
@@ -430,7 +430,7 @@ pub const GITHUB_TOKEN: Var = runtime(
         "and the others still do",
     ],
 )
-.secret();
+.shown_as_set();
 pub const SNAPSHOT_DIR: Var = runtime(
     "BYRLE_SNAPSHOT_DIR",
     "",
@@ -642,7 +642,7 @@ pub const DETECTOR_KEY: Var = runtime(
         "detector BYRLE_DETECTORS names by an http or https URL",
     ],
 )
-.secret();
+.shown_as_set();
 pub const DETECTOR_SOCKS: Var = other(
     Kind::External,
     "SOCKS",
@@ -656,7 +656,7 @@ pub const VIRUSTOTAL_API_KEY: Var = runtime(
         "signal. Unset, VirusTotal is not asked",
     ],
 )
-.secret();
+.shown_as_set();
 pub const VIRUSTOTAL_MODE: Var = runtime(
     "BYRLE_VIRUSTOTAL_MODE",
     "",
@@ -958,7 +958,7 @@ impl Var {
     }
 
     /// A value `GET config` shows only as set.
-    const fn secret(self) -> Var {
+    const fn shown_as_set(self) -> Var {
         Var {
             secret: Secret::Whole,
             ..self
@@ -1047,7 +1047,13 @@ pub struct EnvError {
 }
 
 impl EnvError {
+    /// A secret's value is not kept, and a URL's password is removed, since the error is printed.
     fn new(var: Var, value: String, reason: impl ToString) -> Self {
+        let value = match var.secret {
+            Secret::No => value,
+            Secret::Whole => "(not shown)".to_owned(),
+            Secret::Password => var.shown_value(&value),
+        };
         Self {
             var: var.name,
             value,
@@ -1303,7 +1309,7 @@ impl<L: Fn(&str) -> Option<OsString>> Env<L> {
         self.text(RP_KEY)?
             .map(|key| {
                 crate::reverse_proxy::RpKey::parse(&key)
-                    .map_err(|why| EnvError::new(RP_KEY, "(not shown)".to_owned(), why))
+                    .map_err(|why| EnvError::new(RP_KEY, key, why))
             })
             .transpose()
     }
@@ -2356,6 +2362,35 @@ mod tests {
         assert!(!env.bless());
     }
 
+    /// A secret's value is not written in its error, and a URL's password is removed.
+    #[cfg(unix)]
+    #[test]
+    fn a_secret_that_is_not_utf8_is_not_shown() {
+        use std::os::unix::ffi::OsStringExt;
+        let env = Env::from_lookup(|name: &str| {
+            let mut value = match name {
+                "BYRLE_DATABASE_URL" => b"postgres://u:hunter2@db/x".to_vec(),
+                _ => b"hunter2".to_vec(),
+            };
+            value.push(0xff);
+            Some(OsString::from_vec(value))
+        });
+        let shown = [
+            env.github_token().expect_err("not UTF-8"),
+            env.token().expect_err("not UTF-8"),
+            env.database_url().expect_err("not UTF-8"),
+        ]
+        .map(|e| e.to_string());
+        assert_eq!(
+            shown,
+            [
+                "BYRLE_GITHUB_TOKEN: `(not shown)` is not UTF-8",
+                "BYRLE_TOKEN: `(not shown)` is not UTF-8",
+                "BYRLE_DATABASE_URL: `postgres://u@db/x%EF%BF%BD` is not UTF-8",
+            ]
+        );
+    }
+
     /// The allocator returns freed memory at once unless told a delay in milliseconds.
     #[test]
     fn the_allocator_purge_delay_is_milliseconds_and_0_by_default() {
@@ -2699,7 +2734,7 @@ mod tests {
     /// The builders that mark a secret, run here as well as when the constants are built.
     #[test]
     fn a_variable_is_marked_secret_or_a_url_with_a_password() {
-        let (whole, url) = (LISTEN.secret(), LISTEN.url_with_password());
+        let (whole, url) = (LISTEN.shown_as_set(), LISTEN.url_with_password());
         assert_eq!(
             (whole.secret, url.secret),
             (Secret::Whole, Secret::Password)

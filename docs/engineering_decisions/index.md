@@ -162,3 +162,4 @@ Implemented means it is in the code, and the file names where.
 | 0148 | [`byrle artifact reanalyse` deletes an artifact's stored results](0148-artifact-reanalyse.md) | Implemented 2026-11-26 |  |
 | 0149 | [`explain` and `artifact` take a version as each ecosystem's clients print it](0149-printed-versions.md) | Implemented 2026-11-26 |  |
 | 0150 | [A detector can be a service, asked over HTTP with a shared key](0150-detector-services.md) | Implemented 2026-11-26 |  |
+| 0151 | [`make codeql` runs GitHub's code scanning queries locally, in `make sast`](0151-local-codeql.md) | Implemented 2026-12-23 |  |
