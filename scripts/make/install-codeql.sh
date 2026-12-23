@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install the pinned CodeQL bundle for Linux x86_64 into $CODEQL_DEST (default
-# ~/.local/share/codeql), linked as ~/.local/bin/codeql, for `make codeql`. The archive is
+# ~/.local/share/codeql), linked as codeql in $CODEQL_BIN (default ~/.local/bin), for
+# `make codeql`. The archive is
 # checked against its sha256 first. `make check-deps` reports a newer bundle than the pin.
 #
 #   make install-codeql
@@ -10,7 +11,7 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib/codeql.sh"
 
 dest="${CODEQL_DEST:-$HOME/.local/share/codeql}"
-bin="$HOME/.local/bin"
+bin="${CODEQL_BIN:-$HOME/.local/bin}"
 if [[ "$(uname -s)-$(uname -m)" != Linux-x86_64 ]]; then
     echo "no pinned CodeQL bundle for $(uname -s) $(uname -m)"
     exit 1

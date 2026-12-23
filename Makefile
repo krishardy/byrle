@@ -59,7 +59,7 @@ help:
 	@echo "  install-codeql the pinned CodeQL bundle into ~/.local/share/codeql, or CODEQL_DEST"
 	@echo "  install-java   the pinned JDK and Maven into ~/.local, linked in ~/.local/bin"
 	@echo "  install-gradle the pinned Gradle into ~/.local, linked in ~/.local/bin"
-	@echo "  ci-setup       the tools CI job JOB=lint|test|sqlx needs"
+	@echo "  ci-setup       the tools CI job JOB=lint|test|sqlx|codeql needs"
 
 # The repository path as trufflehog sees it, which is the real path for a native
 # binary. Override it if trufflehog runs in a container, where the repository is

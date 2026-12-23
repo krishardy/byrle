@@ -1,0 +1,11 @@
+# CodeQL results `make codeql` may report without failing, one per line, as
+# `<rule id> <path>: <text of the flagged line>`. A result is dropped only when all three
+# equal a line here. Every other result still fails. Lines starting with # are comments;
+# each entry gives its reason on the line above.
+
+# The sources are the Outcomes of `create_account`, `disable_account`, `set_password` and
+# `list_accounts`, which CodeQL treats as sensitive by their names. None prints a password:
+# `set_password` prints "password of account <name> set" or the length refusal from
+# `password::acceptable`. Printing a command's output to the terminal is the command.
+rust/cleartext-logging src/main.rs: print!("{}", outcome.stdout);
+rust/cleartext-logging src/main.rs: eprint!("{}", outcome.stderr);
