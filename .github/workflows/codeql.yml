@@ -30,11 +30,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The extractor builds nothing; the cache keeps the crates cargo fetched. target/ holds
-      # the database, and is not kept.
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          cache-targets: false
       - run: make ci-setup JOB=codeql
       - run: make codeql
       - if: >-

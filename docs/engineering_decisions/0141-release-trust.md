@@ -39,7 +39,7 @@ command itself was not run.
 
 | Step | What | Who |
 |---|---|---|
-| 2 | A tag ruleset on `v*` that lets only the owner create one; a `release` environment with the owner as required reviewer, named by the `release` and `image` jobs; Actions allowed only `actions/*`, `Swatinem/rust-cache` and the ones named here; default workflow permissions read-only | the owner, in the repository's settings |
+| 2 | A tag ruleset on `v*` that lets only the owner create one; a `release` environment with the owner as required reviewer, named by the `release` and `image` jobs; Actions allowed only `actions/*`, `github/codeql-action/upload-sarif` and the ones named here; default workflow permissions read-only | the owner, in the repository's settings |
 | 4 | Each tag rebuilt by the owner with `make release-binary`, compared byte for byte with the release, and the SHA-256 sums published only when they match, signed with the owner's key. A run that GitHub or an action subverted then matches no pin | needs the build to be reproducible, which has not been measured |
 
 `make release-image` has not run: there is no Docker here. It runs first on the next tag.

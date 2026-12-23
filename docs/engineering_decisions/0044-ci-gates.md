@@ -1,7 +1,7 @@
 # What CI gates, and what it does not
 
 - **Number:** 0044
-- **Status:** Implemented. `.github/workflows/ci.yml`.
+- **Status:** Implemented. `.github/workflows/ci.yml`. Amended 2026-12-23: no `Swatinem/rust-cache`.
 - **Related:** [storage-sqlx-postgres](0025-storage-sqlx-postgres.md),
   [pr-commit-signatures](0139-pr-commit-signatures.md),
   [sqlx-0-8-and-rsa-advisory](0028-sqlx-0-8-and-rsa-advisory.md)
@@ -37,8 +37,10 @@ Each job's tools come from `make ci-setup JOB=<job>` (`scripts/make/ci-setup.sh`
 | `signed-off` | nothing: git only, with the whole history fetched |
 | `signatures` | nothing: the runner's python3 |
 
-`rust-cache` restores before `ci-setup` runs, so a cached sqlx-cli is found rather than
-built again.
+No job caches between runs. `Swatinem/rust-cache` restored `~/.cargo` and `target/` before
+`ci-setup` ran, so a cached sqlx-cli was found rather than built again. It was removed
+2026-12-23, by the owner's choice: each job now fetches its crates and builds from nothing,
+and the `sqlx` job builds sqlx-cli on each run.
 
 `sqlx-cli` is installed by `byrle_install_sqlx_cli` in `scripts/make/lib/sqlx-cli.sh`, which
 `scripts/make/dev-setup.sh` also calls. The pin was in `dev-setup.sh` alone; CI needed it too,

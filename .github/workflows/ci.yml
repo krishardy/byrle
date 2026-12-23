@@ -17,8 +17,8 @@ on:
 # actions are pinned by commit, with the release each commit is in a comment.
 #
 # Each job's tools come from `make ci-setup JOB=<job>`, whose versions are pinned in
-# scripts/make/lib/ beside the ones make dev-setup uses. rust-cache restores first, so a
-# cached sqlx-cli is found rather than built again.
+# scripts/make/lib/ beside the ones make dev-setup uses. Nothing is cached between runs: each
+# job fetches its crates and builds from nothing, and the sqlx job builds sqlx-cli.
 # The token reads the repository and nothing else, whatever the repository's default is. A job
 # that needs more names it.
 permissions:
@@ -34,7 +34,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
       - run: make ci-setup JOB=lint
       - run: make lint
 
@@ -44,7 +43,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
       - run: make ci-setup JOB=test
       - run: make test
 
@@ -54,7 +52,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
       - run: make ci-setup JOB=sqlx
       # Starts its own Postgres container, so no `services:` block: the same script a
       # contributor runs is the one that runs here.
